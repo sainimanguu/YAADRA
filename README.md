@@ -1,4 +1,4 @@
-YAADRA
+<h1>YAADRA</h1>
 Voice-First, Culturally Rooted Cognitive Care Platform for Elderly People Living with Dementia
 
 YAADRA is an assistive cognitive-care platform designed to support older adults living with dementia and the family members who care for them. The project focuses on the North Eastern Region (NER) of India, with an emphasis on accessible interaction, familiar cultural content, daily-care routines and caregiver awareness.
