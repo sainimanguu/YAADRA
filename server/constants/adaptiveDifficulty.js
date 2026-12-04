@@ -1,6 +1,5 @@
 export const LEVEL_NAMES = ['Beginner', 'Easy', 'Intermediate', 'Advanced', 'Expert'];
 
-// Game-specific thresholds can be tuned here without changing the engine.
 export const ADAPTATION_CONFIG = {
   basket: { promoteAccuracy: 85, lowerAccuracy: 45, promoteAfter: 3, lowerAfter: 2, maxAttemptsToPromote: 9, maxSecondsToPromote: 150 },
   sequence: { promoteAccuracy: 85, lowerAccuracy: 40, promoteAfter: 3, lowerAfter: 2, maxAttemptsToPromote: 2, maxSecondsToPromote: 120 },

@@ -38,6 +38,5 @@ export function translateAdjustmentReason(reason, t) {
     });
   }
 
-  // Keep custom caregiver-entered reasons intact; these values are user content.
   return value;
 }
