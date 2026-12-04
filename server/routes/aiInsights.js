@@ -3,8 +3,9 @@ import mongoose from 'mongoose';
 import Patient from '../models/Patient.js';
 import DailySummary from '../models/DailySummary.js';
 import GameLevelProgress from '../models/GameLevelProgress.js';
-import { isValidActivityDate } from '../services/dailyProgressService.js';
+import { getActivityDate, resolveTimezone } from '../services/dailyProgressService.js';
 import { generateDailyTrendObservation, summarizeDailyRecords } from '../services/dailyTrendService.js';
+import { addCalendarDays, resolveTrendDateRange } from '../../shared/trendDates.js';
 import { generateLevelAIObservation } from '../services/levelProgressService.js';
 import {
   generatePatientInsight,
@@ -42,23 +43,39 @@ router.get('/', async (req, res, next) => {
 
 router.post('/daily-trends', async (req, res, next) => {
   try {
-    const { startDate, endDate, language = 'English' } = req.body || {};
-    const validDate = isValidActivityDate;
-    if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) {
-      return res.status(400).json({ error: 'Choose a valid trend date range.' });
+    const { mode = 'custom', selectedDate, startDate, endDate, language = 'English' } = req.body || {};
+    if (!['daily', 'weekly', 'monthly', 'custom', 'compare'].includes(mode)) {
+      return res.status(400).json({ error: 'Choose a valid trend view.' });
     }
-    const rangeDays = (Date.parse(`${endDate}T00:00:00.000Z`) - Date.parse(`${startDate}T00:00:00.000Z`)) / 86_400_000;
-    if (rangeDays > 36_500) return res.status(400).json({ error: 'Trend analysis date range is too large.' });
     if (!['Assamese', 'Hindi', 'English'].includes(language)) return res.status(400).json({ error: 'Choose a supported language.' });
+    const patient = await Patient.findById(req.params.patientId).select('timezone').lean();
+    const timezone = resolveTimezone(patient?.timezone);
+    const today = getActivityDate(new Date(), timezone);
+    let range;
+    try {
+      range = resolveTrendDateRange({ mode, selectedDate, startDate, endDate });
+    } catch {
+      return res.status(400).json({ error: 'Choose a valid trend date or range.' });
+    }
+    if (['daily', 'weekly', 'monthly'].includes(mode) && selectedDate > today) {
+      return res.status(400).json({ error: 'Future trend dates are not available.' });
+    }
+    if (!['daily', 'weekly', 'monthly'].includes(mode) && range.endDate > today) {
+      return res.status(400).json({ error: 'Future trend dates are not available.' });
+    }
+    const rangeDays = (Date.parse(`${range.endDate}T00:00:00.000Z`) - Date.parse(`${range.startDate}T00:00:00.000Z`)) / 86_400_000;
+    if (rangeDays > 36_500) return res.status(400).json({ error: 'Trend analysis date range is too large.' });
+    const queryEndDate = range.endDate > today ? today : range.endDate;
+    const includesToday = range.startDate <= today && queryEndDate === today;
     const records = await DailySummary.find({
       patientId: req.params.patientId,
-      archiveStatus: 'archived',
-      activityDate: { $gte: startDate, $lte: endDate }
+      archiveStatus: includesToday ? { $in: ['archived', 'open'] } : 'archived',
+      activityDate: { $gte: range.startDate, $lt: addCalendarDays(queryEndDate, 1) }
     }).sort({ activityDate: 1 }).lean();
-    const metrics = summarizeDailyRecords(records);
+    const metrics = summarizeDailyRecords(records, { includeOpen: includesToday });
     const sourceVersion = records.map((record) => `${record.activityDate}:${record.sourceVersion || ''}`).join('|');
-    const observation = await generateDailyTrendObservation(metrics, language, sourceVersion);
-    res.json({ metrics, observation, range: { startDate, endDate } });
+    const observation = await generateDailyTrendObservation(metrics, language, sourceVersion, mode);
+    res.json({ metrics, observation, range: { ...range, queryEndDate, timezone, mode } });
   } catch (err) { next(err); }
 });
 

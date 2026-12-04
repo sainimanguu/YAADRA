@@ -24,6 +24,32 @@ test('trend metrics keep each cognitive game separate and use archived daily rec
   assert.equal(metrics.enoughData, true);
 });
 
+test('open current-day records can be included without mixing into archived-only history', () => {
+  const source = [
+    { activityDate: '2026-12-03', archiveStatus: 'archived', gamesPlayed: 1, completedActivitiesCount: 1, gamePerformanceSummary: [] },
+    { activityDate: '2026-12-04', archiveStatus: 'open', gamesPlayed: 2, completedActivitiesCount: 0, gamePerformanceSummary: [] }
+  ];
+  assert.equal(summarizeDailyRecords(source).days, 1);
+  const current = summarizeDailyRecords(source, { includeOpen: true });
+  assert.equal(current.days, 2);
+  assert.equal(current.totalGamesPlayed, 3);
+});
+
+test('duplicate patient-day summaries count once and archived data wins over an open duplicate', () => {
+  const metrics = summarizeDailyRecords([
+    { activityDate: '2026-12-02', archiveStatus: 'open', gamesPlayed: 9, completedActivitiesCount: 8, updatedAt: '2026-12-02T18:00:00Z', gamePerformanceSummary: [] },
+    { activityDate: '2026-12-02', archiveStatus: 'archived', gamesPlayed: 2, completedActivitiesCount: 1, updatedAt: '2026-12-02T19:00:00Z', gamePerformanceSummary: [] },
+    { activityDate: '2026-12-03', archiveStatus: 'archived', gamesPlayed: 1, completedActivitiesCount: 1, updatedAt: '2026-12-03T19:00:00Z', gamePerformanceSummary: [] }
+  ], { includeOpen: true });
+
+  assert.equal(metrics.days, 2);
+  assert.equal(metrics.daily.length, 2);
+  assert.equal(metrics.totalGamesPlayed, 3);
+  assert.equal(metrics.completedActivities, 2);
+  assert.equal(metrics.daily[0].gamesPlayed, 2);
+  assert.equal(metrics.daily[0].completedActivitiesCount, 1);
+});
+
 test('insufficient trend data returns the required message without calling an AI provider', async () => {
   const result = await generateDailyTrendObservation(summarizeDailyRecords([
     { activityDate: '2026-12-02', archiveStatus: 'archived', gamesPlayed: 0, completedActivitiesCount: 0, gamePerformanceSummary: [] }
@@ -42,17 +68,29 @@ test('trend observation uses the configured Gemini provider and validates its al
     process.env.GEMINI_API_KEY = 'fake-gemini-server-key';
     globalThis.fetch = async (_url, init) => {
       capturedBody = JSON.parse(init.body);
-      return new Response(JSON.stringify({ output_text: '{"type":"regular_activity"}', usage: {} }), { status: 200 });
+      return new Response(JSON.stringify({
+        output_text: JSON.stringify({
+          summary: 'Recorded participation appears across the selected dates.',
+          gameObservations: [{ evidenceId: 'game_basket_accuracy_trend', text: 'Recorded accuracy moved upward across the available dates.' }],
+          suggestion: 'A caregiver can offer another short practice session.',
+          suggestionEvidenceId: 'game_basket_accuracy_trend',
+          evidenceIds: ['activity_summary', 'game_basket_accuracy_trend']
+        }),
+        usage: {}
+      }), { status: 200 });
     };
     const metrics = summarizeDailyRecords([
-      { activityDate: '2026-12-01', archiveStatus: 'archived', dailyProgressPercentage: 50, completedActivitiesCount: 1, gamesPlayed: 1, gamePerformanceSummary: [] },
-      { activityDate: '2026-12-02', archiveStatus: 'archived', dailyProgressPercentage: 100, completedActivitiesCount: 1, gamesPlayed: 0, gamePerformanceSummary: [] }
+      { activityDate: '2026-12-01', archiveStatus: 'archived', dailyProgressPercentage: 50, completedActivitiesCount: 1, gamesPlayed: 1, gamePerformanceSummary: [{ gameId: 'basket', gameName: 'Basket Game', sessions: 1, completedSessions: 1, averageAccuracy: 80, averageResponseTime: 10 }] },
+      { activityDate: '2026-12-02', archiveStatus: 'archived', dailyProgressPercentage: 100, completedActivitiesCount: 0, gamesPlayed: 1, gamePerformanceSummary: [{ gameId: 'basket', gameName: 'Basket Game', sessions: 1, completedSessions: 1, averageAccuracy: 90, averageResponseTime: 8 }] }
     ]);
     const result = await generateDailyTrendObservation(metrics, 'English', 'gemini-provider-test');
     assert.equal(capturedBody.model, 'gemini-3.5-flash-lite');
     assert.equal(capturedBody.response_format.mime_type, 'application/json');
+    assert.match(capturedBody.input, /dateWiseRecords/);
+    assert.match(capturedBody.input, /game_basket_accuracy_trend/);
     assert.equal(result.status, 'ready');
     assert.equal(result.source, 'gemini');
+    assert.equal(result.details[0].gameId, 'basket');
   } finally {
     globalThis.fetch = originalFetch;
     if (originalProvider === undefined) delete process.env.AI_PROVIDER;

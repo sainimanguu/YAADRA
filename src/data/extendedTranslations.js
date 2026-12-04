@@ -102,6 +102,24 @@ Object.assign(extendedTranslations.Assamese, {
 });
 
 Object.assign(extendedTranslations.English, {
+  dailyTrendTitle: 'Daily Trend Analysis – {date}', weeklyTrendTitle: 'Weekly Trend Analysis – {range}', monthlyTrendTitle: 'Monthly Trend Analysis – {month}', customTrendTitle: 'Trend Analysis – {range}', compareTrendTitle: 'Trend Analysis – date comparison',
+  selectTrendDate: 'Choose date', selectWeek: 'Choose a date in the week', selectMonth: 'Choose month', previousDay: 'Previous day', nextDay: 'Next day', previousWeek: 'Previous week', nextWeek: 'Next week', previousMonth: 'Previous month', nextMonth: 'Next month',
+  compareHistoryRange: 'Available history: {range}', trendXAxisDate: 'Calendar date', caregiverSuggestion: 'Caregiver suggestion:', dataFallbackTrend: 'Showing verified records with a factual summary because the AI provider was unavailable.', chartDataSource: 'Charts use saved daily records.', gameMetricsComparableNote: 'Games are shown as separate series. Scores from different games are not combined.', chooseGame: 'Choose game', allGames: 'All games', noActivityForDate: 'No activity was recorded for this date.', noActivityInRange: 'No saved activity records were found in this period.'
+});
+
+Object.assign(extendedTranslations.Hindi, {
+  dailyTrendTitle: 'दैनिक रुझान विश्लेषण – {date}', weeklyTrendTitle: 'साप्ताहिक रुझान विश्लेषण – {range}', monthlyTrendTitle: 'मासिक रुझान विश्लेषण – {month}', customTrendTitle: 'रुझान विश्लेषण – {range}', compareTrendTitle: 'तारीखों की तुलना का रुझान विश्लेषण',
+  selectTrendDate: 'तारीख चुनें', selectWeek: 'सप्ताह की कोई तारीख चुनें', selectMonth: 'महीना चुनें', previousDay: 'पिछला दिन', nextDay: 'अगला दिन', previousWeek: 'पिछला सप्ताह', nextWeek: 'अगला सप्ताह', previousMonth: 'पिछला महीना', nextMonth: 'अगला महीना',
+  compareHistoryRange: 'उपलब्ध इतिहास: {range}', trendXAxisDate: 'कैलेंडर तारीख', caregiverSuggestion: 'देखभालकर्ता के लिए सुझाव:', dataFallbackTrend: 'AI सेवा उपलब्ध न होने के कारण सत्यापित रिकॉर्ड का तथ्यात्मक सारांश दिखाया जा रहा है।', chartDataSource: 'चार्ट सहेजे गए दैनिक रिकॉर्ड का उपयोग करते हैं।', gameMetricsComparableNote: 'हर खेल अलग दिखाया गया है। अलग-अलग खेलों के स्कोर जोड़े नहीं गए हैं।', chooseGame: 'खेल चुनें', allGames: 'सभी खेल', noActivityForDate: 'इस तारीख के लिए कोई गतिविधि दर्ज नहीं है।', noActivityInRange: 'इस अवधि में कोई सहेजा हुआ गतिविधि रिकॉर्ड नहीं मिला।'
+});
+
+Object.assign(extendedTranslations.Assamese, {
+  dailyTrendTitle: 'দৈনিক ধাৰা বিশ্লেষণ – {date}', weeklyTrendTitle: 'সাপ্তাহিক ধাৰা বিশ্লেষণ – {range}', monthlyTrendTitle: 'মাহেকীয়া ধাৰা বিশ্লেষণ – {month}', customTrendTitle: 'ধাৰা বিশ্লেষণ – {range}', compareTrendTitle: 'তাৰিখ তুলনাৰ ধাৰা বিশ্লেষণ',
+  selectTrendDate: 'তাৰিখ বাছক', selectWeek: 'সপ্তাহৰ এটা তাৰিখ বাছক', selectMonth: 'মাহ বাছক', previousDay: 'আগৰ দিন', nextDay: 'পৰৱৰ্তী দিন', previousWeek: 'আগৰ সপ্তাহ', nextWeek: 'পৰৱৰ্তী সপ্তাহ', previousMonth: 'আগৰ মাহ', nextMonth: 'পৰৱৰ্তী মাহ',
+  compareHistoryRange: 'উপলব্ধ ইতিহাস: {range}', trendXAxisDate: 'কেলেণ্ডাৰৰ তাৰিখ', caregiverSuggestion: 'যত্নকাৰীৰ বাবে পৰামৰ্শ:', dataFallbackTrend: 'AI সেৱা উপলব্ধ নোহোৱাৰ বাবে সত্যাপিত ৰেকৰ্ডৰ তথ্যভিত্তিক সাৰাংশ দেখুওৱা হৈছে।', chartDataSource: 'চাৰ্টে সংৰক্ষিত দৈনিক ৰেকৰ্ড ব্যৱহাৰ কৰে।', gameMetricsComparableNote: 'প্ৰতিটো খেল পৃথককৈ দেখুওৱা হৈছে। বেলেগ খেলৰ স্ক’ৰ একেলগ কৰা হোৱা নাই।', chooseGame: 'খেল বাছক', allGames: 'সকলো খেল', noActivityForDate: 'এই তাৰিখত কোনো কাৰ্যকলাপ লিপিবদ্ধ হোৱা নাই।', noActivityInRange: 'এই সময়ছোৱাত কোনো সংৰক্ষিত কাৰ্যকলাপৰ ৰেকৰ্ড পোৱা নগ’ল।'
+});
+
+Object.assign(extendedTranslations.English, {
   authChoosePath: 'Welcome to YAADRA. How would you like to continue?',
   authSignInOption: 'Sign In', authSignUpOption: 'Sign Up', authReturningDescription: 'I already have a YAADRA account.', authNewDescription: 'I am new to YAADRA.',
   authConfirmPassword: 'Confirm password', authConfirmMismatch: 'The passwords do not match.', authDuplicateAccount: 'An account already uses that email or username. Sign in or use different details.',
