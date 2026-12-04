@@ -64,6 +64,7 @@ export async function saveLocalDaySnapshot(patientId, dailyDay, dailyTasks) {
     patientId,
     activityDate: dailyDay.activityDate,
     timezone: dailyDay.timezone || 'Asia/Kolkata',
+    dailyGameProgress: dailyDay.dailyGameProgress || [],
     plannedActivities: dailyTasks.map((task) => ({
       taskId: String(task.id || task._id),
       title: task.title,
@@ -126,6 +127,7 @@ export function buildLocalArchive({ patientId, dailyDay, dailyTasks, sessions = 
     patientId,
     activityDate: dailyDay.activityDate,
     timezone: dailyDay.timezone || 'Asia/Kolkata',
+    dailyGameProgress: dailyDay.dailyGameProgress || [],
     archiveStatus: 'archived',
     syncStatus: 'pending_sync',
     planCaptured,

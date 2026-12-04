@@ -25,6 +25,8 @@ import PatientDetailsGate from './components/PatientDetailsGate';
 import GameProgressColumns from './components/GameProgressColumns';
 import DashboardSummaryPanel from './components/DashboardSummaryPanel';
 import { formatTranslation, getTranslations, SUPPORTED_LANGUAGES } from './data/translations';
+import { getTimeGreetingKey } from './utils/timeGreeting';
+import { advanceDailyGameProgress, resetDailyGameProgress } from '../shared/dailyGameProgress.js';
 import useSpeechAssistant, { SPEECH_LOCALES } from './hooks/useSpeechAssistant';
 import { api } from './api/client';
 import { archiveLocalDay, createOperationId, getLocalDaySnapshot, queueOfflineOperation, saveLocalDaySnapshot, syncOfflineDailyOperations } from './services/offlineDailyStore';
@@ -166,6 +168,7 @@ function AuthenticatedApp({ authSession, onLogout }) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [activeGameModal, setActiveGameModal] = useState(null);
   const [levelCompletionNotice, setLevelCompletionNotice] = useState(null);
+  const [expertCompletionNotice, setExpertCompletionNotice] = useState(null);
   const [gameRunKey, setGameRunKey] = useState(0);
   const [isCaregiverCallOpen, setIsCaregiverCallOpen] = useState(false);
   const [callTargetName, setCallTargetName] = useState('');
@@ -178,6 +181,7 @@ function AuthenticatedApp({ authSession, onLogout }) {
   }, [stopSpeaking, isPatientAccount]);
 
   const openGame = (gameId) => {
+    if (dailyDay?.dailyGameProgress?.find((game) => game.gameId === gameId)?.expertLevelCompleted) return;
     stopSpeaking();
     setGameRunKey((key) => key + 1);
     setActiveGameModal(gameId);
@@ -243,24 +247,31 @@ function AuthenticatedApp({ authSession, onLogout }) {
         const hasCapturedPlan = dateToArchive === dailyDay.activityDate || Boolean(localSnapshot);
         if (localSnapshot) tasksForDate = localSnapshot.plannedActivities.map((task) => ({ ...task, id: task.taskId, desc: task.description }));
         if (!hasCapturedPlan) tasksForDate = [];
-        const dayRecord = { ...dailyDay, activityDate: dateToArchive, timezone, archiveStatus: 'open' };
+        const dayRecord = {
+          ...dailyDay,
+          activityDate: dateToArchive,
+          timezone,
+          archiveStatus: 'open',
+          dailyGameProgress: dateToArchive === dailyDay.activityDate ? dailyDay.dailyGameProgress : (localSnapshot?.dailyGameProgress || [])
+        };
         await archiveLocalDay({ patientId: patientIdAtStart, dailyDay: dayRecord, dailyTasks: tasksForDate, sessions: recentSessions, planCaptured: hasCapturedPlan });
         dateToArchive = shiftDate(dateToArchive, 1);
         tasksForDate = [];
       }
       const newDailyTasks = tasksAtClose.map((task) => ({ ...task, completed: false, completedAt: null }));
+      const newDailyGameProgress = resetDailyGameProgress(dailyDay.dailyGameProgress || gameProgressList);
       if (activePatientRef.current !== patientIdAtStart) return;
       setDailyTasks(newDailyTasks);
-      setDailyDay({ ...dailyDay, activityDate: today, timezone, archiveStatus: 'open', completedActivities: 0, plannedActivities: newDailyTasks.length, dailyProgressPercentage: newDailyTasks.length ? 0 : null, gamesPlayed: 0, completedGameSessions: 0, totalActivityDurationSeconds: null });
+      setDailyDay({ ...dailyDay, activityDate: today, timezone, archiveStatus: 'open', completedActivities: 0, plannedActivities: newDailyTasks.length, dailyProgressPercentage: newDailyTasks.length ? 0 : null, gamesPlayed: 0, completedGameSessions: 0, totalActivityDurationSeconds: null, dailyGameProgress: newDailyGameProgress });
       setCurrentDate(new Date());
       setDailySyncPending(true);
-      return { dailyDay: { ...dailyDay, activityDate: today, timezone, archiveStatus: 'open', completedActivities: 0, plannedActivities: newDailyTasks.length, dailyProgressPercentage: newDailyTasks.length ? 0 : null, gamesPlayed: 0, completedGameSessions: 0, totalActivityDurationSeconds: null }, dailyTasks: newDailyTasks };
+      return { dailyDay: { ...dailyDay, activityDate: today, timezone, archiveStatus: 'open', completedActivities: 0, plannedActivities: newDailyTasks.length, dailyProgressPercentage: newDailyTasks.length ? 0 : null, gamesPlayed: 0, completedGameSessions: 0, totalActivityDurationSeconds: null, dailyGameProgress: newDailyGameProgress }, dailyTasks: newDailyTasks };
     } catch {
       setDailyActionError('offlineArchiveError');
     } finally {
       boundaryInProgress.current = false;
     }
-  }, [activePatientId, dailyDay, dailyTasks, patientProfile?.timezone, recentSessions]);
+  }, [activePatientId, dailyDay, dailyTasks, gameProgressList, patientProfile?.timezone, recentSessions]);
 
   useEffect(() => {
     if (!activePatientId || !dailyDay?.activityDate) return undefined;
@@ -391,8 +402,15 @@ function AuthenticatedApp({ authSession, onLogout }) {
   }, [activePatientId]);
 
   useEffect(() => {
-    const intervalId = setInterval(() => setCurrentDate(new Date()), 60000);
-    return () => clearInterval(intervalId);
+    const refresh = () => setCurrentDate(new Date());
+    const intervalId = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
 
   const localizedDate = useMemo(
@@ -404,6 +422,7 @@ function AuthenticatedApp({ authSession, onLogout }) {
     () => formatCurrentDay(language, currentDate),
     [language, currentDate]
   );
+  const greetingKey = getTimeGreetingKey(currentDate, patientProfile?.timezone || 'Asia/Kolkata');
 
   const t = useMemo(
     () => ({
@@ -416,11 +435,28 @@ function AuthenticatedApp({ authSession, onLogout }) {
 
   const levelsByGame = useMemo(() => {
     const map = { ...DEFAULT_LEVELS };
-    for (const item of gameProgressList) {
+    for (const item of dailyDay?.dailyGameProgress || []) {
       map[item.gameId] = item.currentLevel || 1;
     }
     return map;
-  }, [gameProgressList]);
+  }, [dailyDay?.dailyGameProgress]);
+
+  const gameProgressForToday = useMemo(() => gameProgressList.map((game) => {
+    const daily = dailyDay?.dailyGameProgress?.find((item) => item.gameId === game.gameId);
+    if (!daily) return { ...game, currentLevel: 1, overallProgress: 0, currentLevelSessions: 0, successfulSessionsInRow: 0, challengingSessionsInRow: 0, completionStatus: 'Not Started' };
+    const level = daily.levelHistory?.find((item) => Number(item.level) === Number(daily.currentLevel));
+    return {
+      ...game,
+      currentLevel: daily.currentLevel,
+      previousLevel: daily.currentLevel,
+      overallProgress: daily.progressPercentage || 0,
+      currentLevelSessions: level?.completedSessions || 0,
+      successfulSessionsInRow: daily.successfulSessionsInRow || 0,
+      challengingSessionsInRow: daily.challengingSessionsInRow || 0,
+      completionStatus: daily.expertLevelCompleted ? 'Completed' : daily.completedSessions ? 'In Progress' : 'Not Started',
+      dailyExpertLevelCompleted: daily.expertLevelCompleted
+    };
+  }), [gameProgressList, dailyDay?.dailyGameProgress]);
 
   const gameStats = useMemo(
     () => ({
@@ -634,7 +670,11 @@ function AuthenticatedApp({ authSession, onLogout }) {
     try {
       const res = await api.recordGameSession(activePatientId, gameId, payload);
       if (activePatientRef.current !== activePatientId) return;
-      if (activePatientRef.current === activePatientId && res.levelCompletion?.completionDate) {
+      if (res.dailyLevelCompletion?.expertLevelCompleted) {
+        setExpertCompletionNotice(res.dailyLevelCompletion);
+      } else if (res.dailyLevelCompletion) {
+        setLevelCompletionNotice({ ...(res.levelCompletion || {}), ...res.dailyLevelCompletion });
+      } else if (res.levelCompletion?.completionDate) {
         setLevelCompletionNotice({ ...res.levelCompletion, nextLevel: res.levelCompletion.level < 5 ? res.session?.nextLevel : null });
       }
       setGameProgressList(res.gameProgressList || []);
@@ -653,7 +693,22 @@ function AuthenticatedApp({ authSession, onLogout }) {
         await queueOfflineOperation({ patientId: activePatientId, kind: 'session', operationId, activityDate, payload: { ...payload, offlineSync: true, gameId } });
         const gameName = ({ basket: t.gameBasket, sequence: t.gameSequence, missing: t.gameMissing, recognition: t.gameRecognition, difference: t.gameDifference })[gameId] || gameId;
         setRecentSessions((items) => [{ id: `local:${operationId}`, patientId: activePatientId, operationId, gameId, gameName, accuracy, score: accuracy, responseTime, level: levelsByGame[gameId] || 1, passed: accuracy >= 85, playedAt, activityDate, syncPending: true, ...performance }, ...items]);
-        setDailyDay((day) => day && day.activityDate === activityDate ? { ...day, gamesPlayed: (day.gamesPlayed || 0) + 1, completedGameSessions: (day.completedGameSessions || 0) + (accuracy >= 85 ? 1 : 0) } : day);
+        const progressRow = dailyDay?.dailyGameProgress?.find((item) => item.gameId === gameId);
+        const automaticAdjustmentEnabled = gameProgressList.find((item) => item.gameId === gameId)?.automaticAdjustmentEnabled !== false;
+        const localResult = progressRow ? advanceDailyGameProgress(progressRow, {
+          _id: operationId, gameId, level: payload.level, accuracy, responseTime,
+          correctAnswers: performance.correctAnswers, incorrectAnswers: performance.incorrectAnswers,
+          attempts: performance.attempts, playedAt, durationSeconds: performance.durationSeconds
+        }, { automaticAdjustmentEnabled }) : null;
+        if (localResult?.expertLevelCompleted) setExpertCompletionNotice({ gameId, level: 5, activityDate, expertLevelCompleted: true });
+        setDailyDay((day) => day && day.activityDate === activityDate ? {
+          ...day,
+          gamesPlayed: (day.gamesPlayed || 0) + 1,
+          completedGameSessions: (day.completedGameSessions || 0) + 1,
+          dailyGameProgress: localResult && !localResult.blocked
+            ? day.dailyGameProgress.map((item) => item.gameId === gameId ? localResult.progress : item)
+            : day.dailyGameProgress
+        } : day);
         setDailySyncPending(true);
       } catch {
         setDailyActionError('offlineStorageError');
@@ -674,6 +729,9 @@ function AuthenticatedApp({ authSession, onLogout }) {
       setLevelProgress(journey.levelProgress || []);
       setRecentSessions(journey.recentSessions || []);
       setAdjustmentHistory(journey.adjustmentHistory || []);
+      const day = await api.getPatientDay(activePatientId);
+      setDailyDay(day.dailyDay || null);
+      setDailyTasks(day.dailyTasks || []);
       setJourneyError('');
     } catch {
       setJourneyError('levelSaveError');
@@ -692,6 +750,9 @@ function AuthenticatedApp({ authSession, onLogout }) {
       setLevelProgress(journey.levelProgress || []);
       setRecentSessions(journey.recentSessions || []);
       setAdjustmentHistory(journey.adjustmentHistory || []);
+      const day = await api.getPatientDay(activePatientId);
+      setDailyDay(day.dailyDay || null);
+      setDailyTasks(day.dailyTasks || []);
       setJourneyError('');
     } catch {
       setJourneyError('journeySettingError');
@@ -754,6 +815,7 @@ function AuthenticatedApp({ authSession, onLogout }) {
         t={t}
         setActiveTab={setActiveTab}
         patientProfile={patientProfile}
+        greetingKey={greetingKey}
         onSwitchPatient={isCaregiverAccount ? handleSwitchPatient : undefined}
         onLogout={onLogout}
         hideProfile={isPatientAccount}
@@ -775,6 +837,7 @@ function AuthenticatedApp({ authSession, onLogout }) {
                 playAudioPrompt={playAudioPrompt}
                 t={t}
                 patientProfile={patientProfile}
+                greetingKey={greetingKey}
               />
 
               <DashboardSummaryPanel
@@ -800,7 +863,8 @@ function AuthenticatedApp({ authSession, onLogout }) {
               </button>}
 
               <GameProgressColumns
-                gameProgressList={gameProgressList}
+                gameProgressList={gameProgressForToday}
+                dailyGameProgress={dailyDay?.dailyGameProgress || []}
                 onPlayGame={openGame}
                 onOpenJourney={() => setActiveTab('journey')}
                 t={t}
@@ -931,9 +995,11 @@ function AuthenticatedApp({ authSession, onLogout }) {
 
           {activeTab === 'journey' && !isPatientAccount && (
             <AdaptiveJourneyView
+              patientId={activePatientId}
+              dailyGameProgress={dailyDay?.dailyGameProgress || []}
               adjustmentHistory={adjustmentHistory}
               error={journeyError ? t[journeyError] || t.journeyLoadError : ''}
-              gameProgressList={gameProgressList}
+              gameProgressList={gameProgressForToday}
               levelProgress={levelProgress}
               onSaveLevel={saveGameDifficulty}
               onToggleAutomatic={toggleAutomaticDifficulty}
@@ -959,6 +1025,15 @@ function AuthenticatedApp({ authSession, onLogout }) {
           )}
         </div>
       </main>
+
+      {expertCompletionNotice && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-on-surface/45 p-4" role="presentation">
+        <section aria-labelledby="expert-completion-title" aria-modal="true" className="w-full max-w-lg rounded-[28px] border border-primary/20 bg-surface-container-lowest p-6 text-center shadow-2xl sm:p-8" role="dialog">
+          <span aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-4xl text-primary">✓</span>
+          <h2 className="mt-4 font-headline-md text-2xl text-on-surface" id="expert-completion-title">{t.expertDayComplete}</h2>
+          <p className="mt-3 text-on-surface-variant">{t.expertDayCompleteMessage}</p>
+          <button className="mt-6 min-h-12 w-full rounded-xl bg-primary px-5 font-semibold text-on-primary" onClick={() => { setExpertCompletionNotice(null); setActiveGameModal('selection'); }} type="button">{t.returnToGames}</button>
+        </section>
+      </div>}
 
       {levelCompletionNotice && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-on-surface/45 p-4" role="presentation">
         <section aria-labelledby="level-completion-title" aria-modal="true" className="w-full max-w-lg rounded-[28px] border border-primary/20 bg-surface-container-lowest p-6 text-center shadow-2xl sm:p-8" role="dialog">
@@ -991,6 +1066,7 @@ function AuthenticatedApp({ authSession, onLogout }) {
         t={t}
         totalStars={gameStats.totalStars}
         gameProgressList={gameProgressList}
+        dailyGameProgress={dailyDay?.dailyGameProgress || []}
       />
 
       <PersonalMemoryGame
@@ -1024,15 +1100,17 @@ function AuthenticatedApp({ authSession, onLogout }) {
         playAudioPrompt={playAudioPrompt}
       />
 
-      <MissingGame
-        key={`${gameRunKey}-missing`}
-        isOpen={activeGameModal === 'missing'}
-        onClose={() => setActiveGameModal(null)}
-        onComplete={(acc, time, performance) => recordGameResult('missing', acc, time, performance)}
-        level={levelsByGame.missing}
-        t={t}
-        playAudioPrompt={playAudioPrompt}
-      />
+      {activeGameModal === 'missing' && (
+        <MissingGame
+          key={`${gameRunKey}-missing-${levelsByGame.missing}`}
+          isOpen
+          onClose={() => setActiveGameModal(null)}
+          onComplete={(acc, time, performance) => recordGameResult('missing', acc, time, performance)}
+          level={levelsByGame.missing}
+          t={t}
+          playAudioPrompt={playAudioPrompt}
+        />
+      )}
 
       <RecognitionGame
         key={`${gameRunKey}-recognition`}

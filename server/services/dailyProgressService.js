@@ -3,6 +3,8 @@ import DailyActivityCompletion from '../models/DailyActivityCompletion.js';
 import DailySummary from '../models/DailySummary.js';
 import DailyTask from '../models/DailyTask.js';
 import GameSession from '../models/GameSession.js';
+import { COGNITIVE_GAMES } from '../constants/games.js';
+import { createInitialDailyGameProgress, deriveDailyGameProgressFromSessions, reconcileDailyGameProgress } from './dailyGameProgressLogic.js';
 import Patient from '../models/Patient.js';
 import { generateDailyObservation } from './dailyObservationService.js';
 import { getAIProviderConfig } from './aiProvider.js';
@@ -101,6 +103,7 @@ async function createDayRecord(patientId, activityDate, timezone, { capturePlan 
         completedGameSessions: 0,
         totalActivityDurationSeconds: null,
         gamePerformanceSummary: [],
+        dailyGameProgress: capturePlan ? createInitialDailyGameProgress() : [],
         mainHighlights: [],
         aiObservation: { text: '', status: 'pending', provider: 'local', modelVersion: 'pending' },
         archivedAt: null
@@ -164,6 +167,7 @@ export function calculateDailyStatistics({ day, completions = [], sessions = [] 
     completedGameSessions: sessions.length,
     totalActivityDurationSeconds,
     gamePerformanceSummary,
+    dailyGameProgress: reconcileDailyGameProgress(day?.dailyGameProgress || [], sessions),
     mainHighlights: [...new Set(mainHighlights)],
     sourceSessionIds: sessions.map((session) => session._id),
     sourceActivityCompletionIds: completions.map((completion) => completion._id),
@@ -305,10 +309,28 @@ export async function getPatientDayView(patientId, now = new Date()) {
       { activityDate: day.activityDate },
       { activityDate: { $exists: false }, playedAt: { $gte: start, $lt: end } }
     ]
-  }).select('passed').lean();
+  }).sort({ playedAt: 1 }).lean();
   const completedIds = new Set(completions.filter((item) => item.completed).map((item) => String(item.taskId)));
   const plannedCount = currentSummary?.plannedActivitiesCount ?? tasks.length;
   const completedCount = tasks.filter((task) => completedIds.has(String(task._id))).length;
+  const reconstructedProgress = deriveDailyGameProgressFromSessions(sessions);
+  const dailyGameProgress = COGNITIVE_GAMES.map((game) => {
+    const saved = currentSummary?.dailyGameProgress?.find((item) => item.gameId === game.gameId);
+    return saved || reconstructedProgress.find((item) => item.gameId === game.gameId)
+      || createInitialDailyGameProgress().find((item) => item.gameId === game.gameId);
+  });
+  if (!currentSummary?.dailyGameProgress?.length || COGNITIVE_GAMES.some((game) => !currentSummary.dailyGameProgress.some((item) => item.gameId === game.gameId))) {
+    await DailySummary.updateOne(
+      { patientId, activityDate: day.activityDate, archiveStatus: 'open' },
+      { $set: { dailyGameProgress } }
+    );
+  }
+  const liveStatistics = calculateDailyStatistics({ day: currentSummary, completions, sessions });
+  liveStatistics.dailyGameProgress = dailyGameProgress;
+  await DailySummary.updateOne(
+    { patientId, activityDate: day.activityDate, archiveStatus: 'open' },
+    { $set: liveStatistics }
+  );
   return {
     dailyDay: {
       id: String(currentSummary?._id || day._id),
@@ -320,8 +342,10 @@ export async function getPatientDayView(patientId, now = new Date()) {
       dailyProgressPercentage: plannedCount > 0 ? Math.round(completedCount / plannedCount * 100) : null,
       gamesPlayed: sessions.length,
       completedGameSessions: sessions.length,
-      totalActivityDurationSeconds: null
+      totalActivityDurationSeconds: null,
+      dailyGameProgress
     },
+    dailySummary: { ...(currentSummary || {}), ...liveStatistics },
     dailyTasks: tasks.map((task) => ({ ...task, completed: completedIds.has(String(task._id)), completedAt: completions.find((item) => String(item.taskId) === String(task._id) && item.completed)?.completedAt || null, id: String(task._id) }))
   };
 }
@@ -381,7 +405,7 @@ export function isValidActivityDate(value) {
 }
 
 export async function listPatientDailySummaries(patientId, { startDate, endDate, limit = 10_000 } = {}) {
-  const query = { patientId, archiveStatus: 'archived' };
+  const query = { patientId };
   if (startDate || endDate) {
     query.activityDate = {};
     if (startDate) query.activityDate.$gte = startDate;

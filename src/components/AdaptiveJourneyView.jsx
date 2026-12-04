@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatTranslation } from '../data/translations';
 import { translateAdjustmentReason } from '../data/adjustmentReasonTranslation.js';
 import SpeechReadButton from './SpeechReadButton';
+import { api } from '../api/client';
 
 const GAME_ICONS = { basket: 'shopping_basket', sequence: 'pattern', missing: 'visibility_off', recognition: 'psychology', difference: 'difference' };
 const gameName = (gameId, t, fallback) => ({ basket: t.gameBasket, sequence: t.gameSequence, missing: t.gameMissing, recognition: t.gameRecognition, difference: t.gameDifference })[gameId] || fallback;
@@ -159,7 +160,22 @@ function LevelProgressHistory({ gameProgressList, levelProgress, t, language }) 
   );
 }
 
-export default function AdaptiveJourneyView({ gameProgressList = [], recentSessions = [], adjustmentHistory = [], levelProgress = [], onSaveLevel, onToggleAutomatic, savingGameId, error = '', t, language, playAudioPrompt }) {
+export default function AdaptiveJourneyView({ patientId, dailyGameProgress = [], gameProgressList = [], recentSessions = [], adjustmentHistory = [], levelProgress = [], onSaveLevel, onToggleAutomatic, savingGameId, error = '', t, language, playAudioPrompt }) {
+  const [dailySummaries, setDailySummaries] = useState([]);
+  const [selectedDate, setSelectedDate] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    if (!patientId) return undefined;
+    api.getPatientDailySummaries(patientId).then(({ summaries = [] }) => {
+      if (cancelled) return;
+      const ordered = [...summaries].sort((a, b) => b.activityDate.localeCompare(a.activityDate));
+      setDailySummaries(ordered);
+      setSelectedDate((current) => ordered.some((item) => item.activityDate === current) ? current : ordered[0]?.activityDate || '');
+    }).catch(() => { if (!cancelled) setDailySummaries([]); });
+    return () => { cancelled = true; };
+  }, [patientId]);
+  const selectedDailySummary = dailySummaries.find((item) => item.activityDate === selectedDate);
+  const selectedGameProgress = selectedDailySummary?.dailyGameProgress || dailyGameProgress;
   const locale = language === 'Assamese' ? 'as-IN' : language === 'Hindi' ? 'hi-IN' : 'en-IN';
   const sortedHistory = useMemo(() => [...adjustmentHistory].sort((a, b) => new Date(b.adjustedAt) - new Date(a.adjustedAt)), [adjustmentHistory]);
   return (
@@ -172,6 +188,13 @@ export default function AdaptiveJourneyView({ gameProgressList = [], recentSessi
       </div>
 
       {error && <p aria-live="polite" className="mb-5 rounded-xl bg-error-container px-4 py-3 text-[14px] text-on-error-container">{error}</p>}
+
+      <section className="mb-6 rounded-[24px] border border-primary/10 bg-surface-container-lowest p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-headline-sm text-[21px] text-on-surface">{t.dailyGameProgress}</h2><p className="text-sm text-on-surface-variant">{t.journeyDailyHistoryDescription}</p></div>
+          <label className="text-sm font-semibold text-on-surface-variant">{t.selectActivityDate}<select className="mt-1 block min-h-11 rounded-xl border border-outline-variant bg-surface px-3 text-on-surface" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} disabled={!dailySummaries.length}><option value="">{dailySummaries.length ? t.selectActivityDate : t.noArchivedDays}</option>{dailySummaries.map((item) => { const [year, month, day] = item.activityDate.split('-').map(Number); return <option key={item.activityDate} value={item.activityDate}>{new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day, 12)))}</option>; })}</select></label>
+        </div>
+        {selectedGameProgress.length ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{selectedGameProgress.map((game) => <article key={game.gameId} className="rounded-2xl bg-surface-container-low p-4"><h3 className="font-semibold text-on-surface">{gameName(game.gameId, t, game.gameName)}</h3><p className="mt-1 text-sm text-on-surface-variant">{t.dailyGameLevel}: {t.level} {game.levelReached || game.currentLevel || 1} · {Number(game.progressPercentage || 0)}%</p><p className="text-sm text-on-surface-variant">{t.dailyGameSessions}: {game.completedSessions || 0}{game.expertLevelCompleted ? ` · ${t.dailyExpertCompleted}` : ''}</p>{game.levelHistory?.filter((entry) => entry.completed || entry.completedSessions > 0).map((entry) => <p key={entry.level} className="mt-1 text-xs text-on-surface-variant">{t.level} {entry.level}: {entry.progressPercentage || 0}% · {entry.completedSessions || 0} {t.sessions}{entry.completed ? ` · ${t.levelCompleted}` : ''}</p>)}</article>)}</div> : <p className="mt-4 rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">{t.dailyGameNoRecord}</p>}
+      </section>
 
       <div className="mb-6 grid gap-4 md:grid-cols-2">
         {gameProgressList.map((game) => <GameJourneyCard key={game.gameId} game={game} onSaveLevel={onSaveLevel} onToggleAutomatic={onToggleAutomatic} saving={savingGameId === game.gameId} sessions={recentSessions} t={t} playAudioPrompt={playAudioPrompt} />)}

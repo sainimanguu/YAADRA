@@ -7,13 +7,13 @@ export default function Header({
   t,
   setActiveTab,
   patientProfile,
+  greetingKey = 'greetingMorning',
   onSwitchPatient,
   onLogout,
   hideProfile = false
 }) {
   const patientName = patientProfile?.name || 'Patient';
-  const greetingPrefix = (t.goodMorning || 'Good morning,').split(',')[0];
-  const dynamicGreeting = `${greetingPrefix}, ${patientName}`;
+  const dynamicGreeting = `${t[greetingKey] || t.greetingMorning || 'Good Morning'}, ${patientName}`;
 
   return (
     <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/90 backdrop-blur-md border-b border-primary/10 shadow-sm transition-all duration-300">

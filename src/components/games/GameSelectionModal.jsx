@@ -7,13 +7,15 @@ export default function GameSelectionModal({
   onSelectGame,
   t,
   totalStars,
-  gameProgressList = []
+  gameProgressList = [],
+  dailyGameProgress = []
 }) {
   if (!isOpen) return null;
 
   const progressByGame = Object.fromEntries(
     gameProgressList.map((g) => [g.gameId, g])
   );
+  const dailyByGame = Object.fromEntries(dailyGameProgress.map((g) => [g.gameId, g]));
 
   const games = [
     { id: 'basket', title: t.gameBasket, icon: 'shopping_basket', color: 'text-primary bg-primary/10' },
@@ -68,11 +70,14 @@ export default function GameSelectionModal({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md max-h-[60vh] overflow-y-auto pr-2 pb-2">
           {games.map((game) => {
             const p = progressByGame[game.id];
+            const daily = dailyByGame[game.id];
+            const disabled = Boolean(daily?.expertLevelCompleted);
             return (
               <button
                 key={game.id}
                 onClick={() => handleGameSelect(game.id)}
-                className="flex items-center gap-space-md p-space-md rounded-2xl border-2 border-surface-container-high hover:border-primary bg-surface-container-lowest hover:bg-primary/5 transition-all cursor-pointer text-left shadow-sm group"
+                disabled={disabled}
+                className="flex items-center gap-space-md p-space-md rounded-2xl border-2 border-surface-container-high hover:border-primary bg-surface-container-lowest hover:bg-primary/5 transition-all cursor-pointer text-left shadow-sm group disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <div className={`w-14 h-14 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 shrink-0 ${game.color}`}>
                   <span className="material-symbols-outlined text-[32px]">{game.icon}</span>
@@ -82,8 +87,9 @@ export default function GameSelectionModal({
                     {game.title}
                   </span>
                   <span className="font-body-md text-[13px] text-on-surface-variant">
-                    {game.subtitle || (p
-                      ? `${t.level} ${p.currentLevel} • ${p.overallProgress}%`
+                    {game.subtitle || (daily
+                      ? `${t.level} ${daily.currentLevel || 1} • ${daily.progressPercentage || 0}%${disabled ? ` · ${t.dailyExpertCompleted}` : ''}`
+                      : p ? `${t.level} ${p.currentLevel} • ${p.overallProgress}%`
                       : t.tapToStart)}
                   </span>
                 </div>

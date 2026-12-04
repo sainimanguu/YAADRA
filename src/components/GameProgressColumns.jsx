@@ -67,6 +67,7 @@ function getTranslatedGameName(gameId, fallbackName, t) {
 
 export default function GameProgressColumns({
   gameProgressList = [],
+  dailyGameProgress = [],
   onPlayGame,
   onOpenJourney,
   t,
@@ -94,11 +95,15 @@ export default function GameProgressColumns({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {gameProgressList.map((game) => {
           const meta = GAME_META[game.gameId] || GAME_META.basket;
-          const completionLabel = game.completionStatus === 'Completed' ? t.completed : game.completionStatus === 'In Progress' ? t.inProgress : t.pending;
+          const today = dailyGameProgress.find((entry) => entry.gameId === game.gameId);
+          const currentLevel = today?.currentLevel || 1;
+          const progressPercentage = today?.progressPercentage ?? 0;
+          const levelSessions = today?.levelHistory?.find((entry) => Number(entry.level) === currentLevel)?.completedSessions || 0;
+          const completionLabel = today?.expertLevelCompleted ? t.dailyExpertCompleted : today?.completedSessions ? t.dailyGameInProgress : t.pending;
           const statusStyle =
-            game.completionStatus === 'Completed'
+            today?.expertLevelCompleted
               ? 'bg-primary/15 text-primary border-primary/30'
-              : game.completionStatus === 'In Progress'
+              : today?.completedSessions
                 ? 'bg-secondary-fixed/80 text-on-secondary-fixed border-secondary/30'
                 : 'bg-surface-container-high text-on-surface-variant border-outline-variant/40';
 
@@ -131,13 +136,13 @@ export default function GameProgressColumns({
                 {/* Progress Bar */}
                 <div className="mb-4">
                   <div className="flex items-center justify-between text-[13px] font-label-md mb-1">
-                    <span className="text-on-surface-variant">{formatTranslation(t.levelProgressLabel, { level: game.currentLevel || 1 })}</span>
-                    <span className={`font-bold ${meta.accentText}`}>{game.overallProgress}%</span>
+                    <span className="text-on-surface-variant">{formatTranslation(t.levelProgressLabel, { level: currentLevel })}</span>
+                    <span className={`font-bold ${meta.accentText}`}>{progressPercentage}%</span>
                   </div>
                   <div className="w-full h-2.5 rounded-full bg-surface-container-highest overflow-hidden">
                     <div
                       className={`h-full rounded-full ${meta.barColor} transition-all duration-500`}
-                      style={{ width: `${game.overallProgress}%` }}
+                      style={{ width: `${progressPercentage}%` }}
                     />
                   </div>
                 </div>
@@ -146,7 +151,7 @@ export default function GameProgressColumns({
                 <dl className="grid grid-cols-2 gap-2 text-[13px] mb-4">
                   <div className="bg-surface-container-lowest rounded-xl p-2 border border-outline-variant/20">
                     <dt className="text-on-surface-variant text-[11px]">{t.sessionsInLevel}</dt>
-                    <dd className="font-headline-sm text-[16px] text-on-surface">{game.currentLevelSessions || 0}</dd>
+                    <dd className="font-headline-sm text-[16px] text-on-surface">{levelSessions}</dd>
                   </div>
                   <div className="bg-surface-container-lowest rounded-xl p-2 border border-outline-variant/20">
                     <dt className="text-on-surface-variant text-[11px]">{t.historicalSessions}</dt>
@@ -160,7 +165,7 @@ export default function GameProgressColumns({
                   </div>
                   <div className="bg-surface-container-lowest rounded-xl p-2 border border-outline-variant/20">
                     <dt className="text-on-surface-variant text-[11px]">{t.currentLevel}</dt>
-                    <dd className="font-headline-sm text-[16px] text-secondary">{t.level} {game.currentLevel}</dd>
+                    <dd className="font-headline-sm text-[16px] text-secondary">{t.level} {currentLevel}</dd>
                   </div>
                 </dl>
 
@@ -174,10 +179,11 @@ export default function GameProgressColumns({
                 <button
                   type="button"
                   onClick={() => onPlayGame(game.gameId)}
-                  className="w-full h-10 rounded-xl bg-primary text-on-primary font-label-md text-[14px] flex items-center justify-center gap-1.5 hover:bg-primary-container transition-all cursor-pointer"
+                  disabled={Boolean(today?.expertLevelCompleted)}
+                  className="w-full h-10 rounded-xl bg-primary text-on-primary font-label-md text-[14px] flex items-center justify-center gap-1.5 hover:bg-primary-container transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span className="material-symbols-outlined text-[18px]">play_arrow</span>
-                  <span>{t.play}</span>
+                  <span>{today?.expertLevelCompleted ? t.dailyGameComplete : t.play}</span>
                 </button>
               )}
             </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 
-export default function MorningGreetingCard({ t, playAudioPrompt, patientProfile }) {
-  const greetingText = patientProfile ? (t.goodMorning.split(',')[0] + ', ' + patientProfile.name) : t.goodMorning;
+export default function MorningGreetingCard({ t, playAudioPrompt, patientProfile, greetingKey = 'greetingMorning' }) {
+  const greetingText = patientProfile ? `${t[greetingKey] || t.greetingMorning}, ${patientProfile.name}` : (t[greetingKey] || t.greetingMorning);
   return (
     <section className="animate-entrance delay-100 flex flex-col md:flex-row md:items-center justify-between gap-space-lg bg-surface-container-lowest/90 backdrop-blur-sm rounded-3xl p-space-xl border border-primary/10 shadow-[0_4px_20px_-2px_rgba(18,82,56,0.06)] mb-space-xl hover:shadow-md transition-all duration-300">
       <div className="flex items-center gap-space-lg">

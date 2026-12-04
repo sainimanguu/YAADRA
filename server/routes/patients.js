@@ -13,7 +13,6 @@ import GameSession from '../models/GameSession.js';
 import DailySummary from '../models/DailySummary.js';
 import Assessment from '../models/Assessment.js';
 import DifficultyAdjustment from '../models/DifficultyAdjustment.js';
-import GameLevelProgress from '../models/GameLevelProgress.js';
 import AuthUser from '../models/AuthUser.js';
 import {
   ensurePatientGameProgress,
@@ -25,7 +24,7 @@ import {
   validateGameId
 } from '../services/patientService.js';
 import { ADAPTATION_CONFIG, LEVEL_NAMES, assessSession } from '../constants/adaptiveDifficulty.js';
-import { levelCompletionReached, levelProgressPercentage } from '../constants/levelProgress.js';
+import { ensureDailyGameProgressRow, applyDailyGameSession, setDailyGameLevel } from '../services/dailyGameProgressStore.js';
 import { generateLevelAIObservation, saveLevelCompletionReport, syncPatientLevelProgress, updateCurrentLevelProgress } from '../services/levelProgressService.js';
 import { getCompletedOnboardingProgress } from '../services/onboarding.js';
 import {
@@ -727,8 +726,16 @@ router.patch('/:patientId/games/:gameId/difficulty', async (req, res, next) => {
     }
 
     await ensurePatientGameProgress(patientId);
+    const activeDay = await ensurePatientDay(patientId);
+    const activeDailyProgress = await ensureDailyGameProgressRow(patientId, activeDay.activityDate, gameId);
+    if (activeDailyProgress.expertLevelCompleted && hasLevel && Number(requestedLevel) !== activeDailyProgress.currentLevel) {
+      return res.status(409).json({ error: 'Expert Level has been completed for this game today.', code: 'EXPERT_LEVEL_COMPLETED' });
+    }
     const progress = await GameProgress.findOne({ patientId, gameId });
-    const oldLevel = progress.currentLevel || 1;
+    progress.currentLevel = activeDailyProgress.currentLevel || 1;
+    progress.successfulSessionsInRow = activeDailyProgress.successfulSessionsInRow || 0;
+    progress.challengingSessionsInRow = activeDailyProgress.challengingSessionsInRow || 0;
+    const oldLevel = activeDailyProgress.currentLevel || 1;
     if (hasLevel && Number(requestedLevel) !== oldLevel) {
       const nextLevel = Number(requestedLevel);
       const reason = String(req.body.reason || 'Caregiver adjusted the level to suit the patient.').trim().slice(0, 500);
@@ -776,6 +783,9 @@ router.patch('/:patientId/games/:gameId/difficulty', async (req, res, next) => {
       ? 'Completed'
       : progress.currentLevelSessions > 0 ? 'In Progress' : 'Not Started';
     await progress.save();
+    if (!activeDailyProgress.expertLevelCompleted) {
+      await setDailyGameLevel({ patientId, activityDate: activeDay.activityDate, gameId, level: progress.currentLevel });
+    }
     const adjustmentHistory = await DifficultyAdjustment.find({ patientId, gameId }).sort({ adjustedAt: -1 }).limit(25).lean();
     res.json({
       gameProgress: {
@@ -828,6 +838,11 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
       if (existingSession) {
         if (isDelayed) await archivePatientDate(patientId, activityDate, { force: true });
         await ensurePatientGameProgress(patientId);
+        if (!isDelayed) {
+          const existingProgress = await GameProgress.findOne({ patientId, gameId }).lean();
+          await ensureDailyGameProgressRow(patientId, activityDate, gameId);
+          await applyDailyGameSession({ patientId, activityDate, session: existingSession, automaticAdjustmentEnabled: existingProgress?.automaticAdjustmentEnabled !== false });
+        }
         const daily = await getPatientDayView(patientId);
         const [gameProgress, gameProgressList, recentSessions, assessment, adjustmentHistory] = await Promise.all([
           GameProgress.findOne({ patientId, gameId }).lean(),
@@ -862,9 +877,18 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
     const correctAnswers = Math.max(0, Math.floor(Number(req.body.correctAnswers ?? (accuracy >= 85 ? 1 : 0))));
     const incorrectAnswers = Math.max(0, Math.floor(Number(req.body.incorrectAnswers ?? (accuracy >= 85 ? 0 : 1))));
     const attempts = Math.max(1, Math.floor(Number(req.body.attempts ?? correctAnswers + incorrectAnswers)));
-    const currentLevel = progress.currentLevel || 1;
+    const dailyProgressBefore = isDelayed ? null : await ensureDailyGameProgressRow(patientId, activityDate, gameId);
+    if (!isDelayed && dailyProgressBefore.expertLevelCompleted) {
+      return res.status(409).json({ error: 'This game’s Expert Level has been completed for today. Please play another game and return tomorrow.', code: 'EXPERT_LEVEL_COMPLETED' });
+    }
+    const currentLevel = isDelayed ? (progress.currentLevel || 1) : (dailyProgressBefore.currentLevel || 1);
     const requestedLevel = Number(req.body.level);
     const sessionLevel = isDelayed && Number.isInteger(requestedLevel) && requestedLevel >= 1 && requestedLevel <= 5 ? requestedLevel : currentLevel;
+    if (!isDelayed) {
+      progress.currentLevel = currentLevel;
+      progress.successfulSessionsInRow = dailyProgressBefore.successfulSessionsInRow || 0;
+      progress.challengingSessionsInRow = dailyProgressBefore.challengingSessionsInRow || 0;
+    }
     const passed = accuracy >= 85;
     const starsEarned = passed ? 1 : 0;
     let nextLevel = currentLevel;
@@ -872,13 +896,10 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
       ? 'This session was synchronized from an earlier date; the current difficulty was not changed.'
       : 'The current level is being held while more session results are collected.';
     let adjustmentType = 'none';
-    let sessionPerformance = 'inconsistent';
-
     if (isDelayed) {
       // Keep historical sync from changing today's difficulty or success streak.
     } else if (progress.automaticAdjustmentEnabled !== false) {
       const assessment = assessSession({ gameId, accuracy, correctAnswers, incorrectAnswers, attempts, responseTime });
-      sessionPerformance = assessment.performance;
       const config = ADAPTATION_CONFIG[gameId];
       if (assessment.performance === 'steady') {
         progress.successfulSessionsInRow = (progress.successfulSessionsInRow || 0) + 1;
@@ -941,6 +962,20 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
       playedAt
     });
 
+    let dailyProgressUpdate = null;
+    if (!isDelayed) {
+      dailyProgressUpdate = await applyDailyGameSession({
+        patientId,
+        activityDate,
+        session: session.toObject(),
+        automaticAdjustmentEnabled: progress.automaticAdjustmentEnabled !== false
+      });
+      if (dailyProgressUpdate.blocked) {
+        await GameSession.deleteOne({ _id: session._id, patientId });
+        return res.status(409).json({ error: 'This game’s Expert Level has been completed for today. Please play another game and return tomorrow.', code: 'EXPERT_LEVEL_COMPLETED' });
+      }
+    }
+
     const prevTotal = progress.totalSessions;
     const newTotal = prevTotal + 1;
     const newCompleted = progress.completedSessions + 1;
@@ -957,16 +992,15 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
     if (!progress.lastPlayedAt || session.playedAt >= progress.lastPlayedAt) progress.lastPlayedAt = session.playedAt;
 
     const requiredSuccessfulSessions = ADAPTATION_CONFIG[gameId].promoteAfter;
-    const completesLevel = !isDelayed && (
-      (adjustmentType === 'automatic' && nextLevel === currentLevel + 1)
-      || (currentLevel === 5 && sessionPerformance === 'steady' && progress.successfulSessionsInRow >= requiredSuccessfulSessions)
-    );
+    const completesLevel = !isDelayed && Number.isInteger(dailyProgressUpdate?.completedLevel);
     let levelCompletion = null;
+    let dailyLevelCompletion = null;
     if (completesLevel) {
+      const completedLevel = dailyProgressUpdate.completedLevel;
       const savedReport = await saveLevelCompletionReport({
         patientId,
         gameId,
-        level: currentLevel,
+        level: completedLevel,
         completedAt: session.playedAt,
         completedSessionId: session._id,
         requiredSuccessfulSessions
@@ -975,24 +1009,33 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
         levelCompletion = savedReport.report;
         const observationLanguage = ['Assamese', 'Hindi', 'English'].includes(req.body.language) ? req.body.language : patient.preferredLanguage;
         void generateLevelAIObservation(savedReport.report._id, observationLanguage).catch(() => {});
+      } else {
+        levelCompletion = savedReport.report;
       }
+      dailyLevelCompletion = {
+        gameId,
+        level: completedLevel,
+        activityDate,
+        completionDate: session.playedAt,
+        nextLevel: dailyProgressUpdate.progress.expertLevelCompleted ? null : dailyProgressUpdate.progress.currentLevel,
+        expertLevelCompleted: Boolean(dailyProgressUpdate.progress.expertLevelCompleted),
+        reportId: savedReport.report?._id ? String(savedReport.report._id) : null
+      };
     }
 
-    if (nextLevel !== currentLevel) {
-      progress.previousLevel = currentLevel;
-      progress.currentLevel = nextLevel;
-      progress.currentLevelSessions = 0;
-    } else if (!isDelayed) {
-      progress.currentLevelSessions = (progress.currentLevelSessions || 0) + 1;
+    if (!isDelayed) {
+      const dailyAfter = dailyProgressUpdate.progress;
+      if (dailyAfter.currentLevel !== currentLevel) progress.previousLevel = currentLevel;
+      progress.currentLevel = dailyAfter.currentLevel;
+      progress.successfulSessionsInRow = dailyAfter.successfulSessionsInRow || 0;
+      progress.challengingSessionsInRow = dailyAfter.challengingSessionsInRow || 0;
+      const activeLevel = dailyAfter.levelHistory?.find((item) => Number(item.level) === dailyAfter.currentLevel);
+      progress.currentLevelSessions = activeLevel?.completedSessions || 0;
+      progress.overallProgress = dailyAfter.progressPercentage || 0;
+      progress.completionStatus = dailyAfter.expertLevelCompleted
+        ? 'Completed'
+        : dailyAfter.completedSessions > 0 ? 'In Progress' : 'Not Started';
     }
-    progress.overallProgress = levelProgressPercentage({
-      successfulSessions: progress.successfulSessionsInRow || 0,
-      requiredSuccessfulSessions,
-      alreadyCompleted: currentLevel === 5 && levelCompletionReached(progress.successfulSessionsInRow || 0, requiredSuccessfulSessions)
-    });
-    progress.completionStatus = progress.currentLevel === 5 && levelCompletionReached(progress.successfulSessionsInRow || 0, requiredSuccessfulSessions)
-      ? 'Completed'
-      : progress.currentLevelSessions > 0 ? 'In Progress' : 'Not Started';
 
     await progress.save();
     if (!isDelayed) {
@@ -1031,6 +1074,7 @@ router.post('/:patientId/games/:gameId/sessions', async (req, res, next) => {
     res.status(201).json({
       session: { ...session.toObject(), id: session._id.toString() },
       levelCompletion,
+      dailyLevelCompletion,
       ...(levelProgress ? { levelProgress } : {}),
       dailyDay: daily.dailyDay,
       gameProgress: progress.toObject(),

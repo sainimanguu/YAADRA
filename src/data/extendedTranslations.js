@@ -152,4 +152,45 @@ Object.assign(extendedTranslations.English, { activityReminders: 'Activity remin
 Object.assign(extendedTranslations.Hindi, { activityReminders: 'गतिविधि रिमाइंडर', markComplete: 'पूरा हुआ चिह्नित करें', markIncomplete: 'अधूरा चिह्नित करें', undoCompletion: 'पूरा होने को वापस लें', confirmUndoCompletion: 'क्या इस गतिविधि को अधूरा करना है?', completedGameSessions: 'पूरे किए गए गेम सत्र', averageAttempts: 'औसत प्रयास', dailyChecklist: 'आज की नियोजित गतिविधियाँ', newDayStarted: 'नया दिन शुरू हो गया है। आज की सूची देखें और गतिविधियाँ पूरी होने पर उन्हें चिह्नित करें।', daysUnit: 'दिन', activityStatusPending: 'बाकी', activityStatusUpcoming: 'आने वाला', activityStatusDue: 'देय', activityStatusOverdue: 'समय बीत गया', activityStatusCompleted: 'पूरा हुआ ✓', availableAtTime: '{time} बजे उपलब्ध', activityDueNow: 'आपकी नियोजित गतिविधि का समय हो गया है।', activityStillPending: 'यह गतिविधि अभी बाकी है। जब तैयार हों, इसे पूरा करें।', activityReminderDue: 'याद दिलाना: आपकी नियोजित गतिविधि का समय हो गया है।', activityReminderOverdue: 'याद दिलाना: आपकी एक गतिविधि अभी बाकी है।', dismissReminder: 'हटाएँ', allActivitiesDone: 'आज की सभी गतिविधियाँ पूरी हो गई हैं!', dailyCompletionPraise: 'बहुत अच्छा! आपने आज की सभी नियोजित गतिविधियाँ पूरी कर ली हैं।', scheduledActivityNotDue: 'यह गतिविधि केवल निर्धारित समय पर उपलब्ध होगी।' });
 Object.assign(extendedTranslations.Assamese, { activityReminders: 'কাৰ্যকলাপৰ সোঁৱৰনী', markComplete: 'সম্পূৰ্ণ বুলি চিহ্নিত কৰক', markIncomplete: 'অসম্পূৰ্ণ বুলি চিহ্নিত কৰক', undoCompletion: 'সম্পূৰ্ণতা বাতিল কৰক', confirmUndoCompletion: 'এই কাৰ্যকলাপৰ সম্পূৰ্ণতা বাতিল কৰিবনে?', completedGameSessions: 'সম্পূৰ্ণ কৰা খেলৰ অধিৱেশন', averageAttempts: 'গড় চেষ্টা', dailyChecklist: 'আজিৰ পৰিকল্পিত কাৰ্যকলাপ', newDayStarted: 'নতুন দিন আৰম্ভ হৈছে। আজিৰ তালিকাখন চাওক আৰু কাৰ্যকলাপ সম্পূৰ্ণ হ’লে চিহ্নিত কৰক।', daysUnit: 'দিন', activityStatusPending: 'বাকী', activityStatusUpcoming: 'আহিবলগীয়া', activityStatusDue: 'সময় হৈছে', activityStatusOverdue: 'সময় পাৰ হৈছে', activityStatusCompleted: 'সম্পূৰ্ণ ✓', availableAtTime: '{time} বজাত উপলব্ধ', activityDueNow: 'আপোনাৰ নিৰ্ধাৰিত কাৰ্যকলাপৰ সময় হৈছে।', activityStillPending: 'এই কাৰ্যকলাপ এতিয়াও বাকী আছে। সাজু হ’লে সম্পূৰ্ণ কৰক।', activityReminderDue: 'সোঁৱৰাই দিয়া: নিৰ্ধাৰিত কাৰ্যকলাপৰ সময় হৈছে।', activityReminderOverdue: 'সোঁৱৰাই দিয়া: আপোনাৰ এটা কাৰ্যকলাপ এতিয়াও বাকী আছে।', dismissReminder: 'আঁতৰাওক', allActivitiesDone: 'আজিৰ সকলো কাৰ্যকলাপ সম্পূৰ্ণ হ’ল!', dailyCompletionPraise: 'বৰ ভাল! আপুনি আজিৰ সকলো পৰিকল্পিত কাৰ্যকলাপ সম্পূৰ্ণ কৰিলে।', scheduledActivityNotDue: 'এই কাৰ্যকলাপ নিৰ্ধাৰিত সময়তহে উপলব্ধ হ’ব।' });
 
+Object.assign(extendedTranslations.Assamese, {
+  missingSecondsRemaining: 'ছেকেণ্ড বাকী',
+  missingLoadError: 'এই ৰাউণ্ডটো প্ৰস্তুত কৰিব পৰা নগ’ল। অনুগ্ৰহ কৰি পুনৰ চেষ্টা কৰক।',
+  missingWrongTitle: 'আহা, আকৌ চেষ্টা কৰোঁ',
+  missingWrongDescription: 'কোনো খৰখেদা নাই। পৰৱৰ্তী ৰাউণ্ড চেষ্টা কৰক বা বিৰতি লওক।'
+});
+Object.assign(extendedTranslations.Hindi, {
+  missingSecondsRemaining: 'सेकंड बाकी',
+  missingLoadError: 'यह दौर तैयार नहीं हो सका। कृपया फिर से कोशिश करें।',
+  missingWrongTitle: 'चलिए, साथ में फिर कोशिश करते हैं',
+  missingWrongDescription: 'कोई जल्दी नहीं है। आप अगला दौर आज़मा सकते हैं या थोड़ी देर रुक सकते हैं।'
+});
+Object.assign(extendedTranslations.English, {
+  missingSecondsRemaining: 'seconds remaining',
+  missingLoadError: 'This round could not be prepared. Please try again.',
+  missingWrongTitle: 'Let’s try together',
+  missingWrongDescription: 'There is no rush. You can try another round or pause.'
+});
+
+Object.assign(extendedTranslations.English, {
+  greetingMorning: 'Good Morning', greetingAfternoon: 'Good Afternoon', greetingEvening: 'Good Evening',
+  sequencePrepareError: 'This pattern could not be prepared. Please try again.', sequenceWrongTitle: 'Let’s try together', sequenceWrongDescription: 'There is no rush. You can try a new pattern or pause.',
+  dailyGameProgress: 'Daily game progress', dailyGameLevel: 'Level reached', dailyGameSessions: 'Sessions today', dailyGameInProgress: 'In progress', dailyGameComplete: 'Completed today', dailyExpertCompleted: 'Expert Level completed today', dailyGameNoRecord: 'No game session recorded for this date.',
+  expertDayComplete: 'Congratulations! You’ve completed the Expert Level for this game today. Great work!', expertDayCompleteMessage: 'Please play another game. You can play this game again tomorrow.', returnToGames: 'Return to games',
+  selectActivityDate: 'Select activity date', journeyDailyHistoryDescription: 'Review saved game levels and progress for each local calendar date.'
+});
+Object.assign(extendedTranslations.Hindi, {
+  greetingMorning: 'शुभ प्रभात', greetingAfternoon: 'शुभ दोपहर', greetingEvening: 'शुभ संध्या',
+  sequencePrepareError: 'यह पैटर्न तैयार नहीं हो सका। कृपया फिर से कोशिश करें।', sequenceWrongTitle: 'चलिए, साथ में कोशिश करते हैं', sequenceWrongDescription: 'कोई जल्दी नहीं है। आप नया पैटर्न आज़मा सकते हैं या विराम ले सकते हैं।',
+  dailyGameProgress: 'आज की खेल प्रगति', dailyGameLevel: 'पहुँचा हुआ स्तर', dailyGameSessions: 'आज के सत्र', dailyGameInProgress: 'जारी है', dailyGameComplete: 'आज पूरा हुआ', dailyExpertCompleted: 'आज विशेषज्ञ स्तर पूरा हुआ', dailyGameNoRecord: 'इस तारीख के लिए कोई खेल सत्र दर्ज नहीं है।',
+  expertDayComplete: 'बधाई हो! आपने आज इस खेल का विशेषज्ञ स्तर पूरा कर लिया है। बहुत अच्छा!', expertDayCompleteMessage: 'कृपया कोई दूसरा खेल खेलें। आप यह खेल कल फिर खेल सकते हैं।', returnToGames: 'खेलों पर लौटें',
+  selectActivityDate: 'गतिविधि की तारीख चुनें', journeyDailyHistoryDescription: 'हर स्थानीय कैलेंडर तारीख के लिए सहेजे गए गेम स्तर और प्रगति देखें।'
+});
+Object.assign(extendedTranslations.Assamese, {
+  greetingMorning: 'সুপ্ৰভাত', greetingAfternoon: 'শুভ দুপৰীয়া', greetingEvening: 'শুভ সন্ধিয়া',
+  sequencePrepareError: 'এই আৰ্হিটো প্ৰস্তুত কৰিব পৰা নগ’ল। অনুগ্ৰহ কৰি পুনৰ চেষ্টা কৰক।', sequenceWrongTitle: 'আহক, একেলগে চেষ্টা কৰোঁ', sequenceWrongDescription: 'কোনো খৰখেদা নাই। নতুন আৰ্হি চেষ্টা কৰক বা বিৰতি লওক।',
+  dailyGameProgress: 'আজিৰ খেলৰ অগ্ৰগতি', dailyGameLevel: 'পোৱা স্তৰ', dailyGameSessions: 'আজিৰ অধিৱেশন', dailyGameInProgress: 'চলি আছে', dailyGameComplete: 'আজি সম্পূৰ্ণ', dailyExpertCompleted: 'আজি বিশেষজ্ঞ স্তৰ সম্পূৰ্ণ', dailyGameNoRecord: 'এই তাৰিখৰ বাবে কোনো খেলৰ অধিৱেশন লিপিবদ্ধ হোৱা নাই।',
+  expertDayComplete: 'অভিনন্দন! আপুনি আজি এই খেলৰ বিশেষজ্ঞ স্তৰ সম্পূৰ্ণ কৰিলে। বৰ ভাল!', expertDayCompleteMessage: 'অনুগ্ৰহ কৰি আন এটা খেল খেলক। কাইলৈ এই খেলটো আকৌ খেলিব পাৰিব।', returnToGames: 'খেললৈ উভতি যাওক',
+  selectActivityDate: 'কাৰ্যকলাপৰ তাৰিখ বাছক', journeyDailyHistoryDescription: 'প্ৰতিটো স্থানীয় কেলেণ্ডাৰ দিনৰ বাবে সংৰক্ষিত খেলৰ স্তৰ আৰু অগ্ৰগতি চাওক।'
+});
+
 export default extendedTranslations;

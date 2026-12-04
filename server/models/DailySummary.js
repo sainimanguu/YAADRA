@@ -23,6 +23,31 @@ const gamePerformanceSchema = new mongoose.Schema({
   durationSeconds: { type: Number, default: null }
 }, { _id: false });
 
+const dailyLevelHistorySchema = new mongoose.Schema({
+  level: { type: Number, min: 1, max: 5, required: true },
+  progressPercentage: { type: Number, min: 0, max: 100, default: 0 },
+  completedSessions: { type: Number, min: 0, default: 0 },
+  completionStatus: { type: String, enum: ['Not Started', 'In Progress', 'Completed'], default: 'Not Started' },
+  completed: { type: Boolean, default: false },
+  completedAt: { type: Date, default: null },
+  sourceSessionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'GameSession' }]
+}, { _id: false });
+
+const dailyGameProgressSchema = new mongoose.Schema({
+  gameId: { type: String, required: true, enum: ['basket', 'sequence', 'missing', 'recognition', 'difference'] },
+  gameName: { type: String, required: true },
+  currentLevel: { type: Number, min: 1, max: 5, default: 1 },
+  levelReached: { type: Number, min: 1, max: 5, default: 1 },
+  progressPercentage: { type: Number, min: 0, max: 100, default: 0 },
+  completedSessions: { type: Number, min: 0, default: 0 },
+  successfulSessionsInRow: { type: Number, min: 0, default: 0 },
+  challengingSessionsInRow: { type: Number, min: 0, default: 0 },
+  completionStatus: { type: String, enum: ['Not Started', 'In Progress', 'Completed'], default: 'Not Started' },
+  expertLevelCompleted: { type: Boolean, default: false },
+  sourceSessionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'GameSession' }],
+  levelHistory: { type: [dailyLevelHistorySchema], default: [] }
+}, { _id: false });
+
 const aiObservationSchema = new mongoose.Schema({
   text: { type: String, default: '' },
   translations: {
@@ -52,6 +77,7 @@ const dailySummarySchema = new mongoose.Schema({
   completedGameSessions: { type: Number, default: 0 },
   totalActivityDurationSeconds: { type: Number, default: null },
   gamePerformanceSummary: { type: [gamePerformanceSchema], default: [] },
+  dailyGameProgress: { type: [dailyGameProgressSchema], default: [] },
   mainHighlights: { type: [String], default: [] },
   aiObservation: { type: aiObservationSchema, default: () => ({ status: 'pending' }) },
   sourceSessionIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'GameSession' }],
